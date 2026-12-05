@@ -101,7 +101,7 @@ function gambar(u){
   const pens=[...new Set([...D.jtm.map(j=>j[0]),...D.trafo.map(t=>t[3]),...D.jtr.map(j=>j[3]||'')])].sort();const col={};pens.forEach((p,i)=>col[p]=PAL[i%PAL.length]);
   G.jtm=L.layerGroup(D.jtm.map(j=>L.polyline(j[2],{color:col[j[0]]||'#555',weight:3,opacity:.9,pen:j[0]}).bindPopup(`<b>JTM ${j[0]||'(tanpa label)'}</b><br>${j[1]}${j[4]=='lintas'?'<br><span class=tag>JTM wilayah ULP '+j[5]+', ditampilkan karena memasok trafo ULP ini</span>':''}${j[3]?'<br><span class=ng>'+j[3]+'</span>':''}`)));
   const jauh=j=>j[4]>1000&&j[5]&&j[5]!='jalur berputar';
-  G.jtrx=L.layerGroup(D.jtr.filter(jauh).map(j=>L.polyline(j[2],{color:'#facc15',weight:8,opacity:.55,pen:j[3]||''}).bindPopup(`<b>JTR jauh dari trafo</b><br>gardu ${j[1]} · ${j[3]||'-'}<br>jarak lewat jaringan ±${j[4]} m dari LV OUT trafo<br><span class=ng>${j[5]}</span>`)));
+  G.jtrx=L.layerGroup(D.jtr.filter(jauh).map(j=>L.polyline(j[2],{color:'#facc15',weight:8,opacity:.55,pen:j[3]||''}).bindPopup(()=>popJtr(j))));
   G.jtmx=L.layerGroup(D.jtm.filter(j=>j[3]).map(j=>L.polyline(j[2],{color:'#e11d48',weight:7,opacity:.35,dashArray:'6 6',pen:j[0]}).bindPopup(`<b>JTM ${j[0]} perlu dicek</b><br>${j[1]}<br><span class=ng>${j[3]}</span>`)));
   G.jtr=L.layerGroup(D.jtr.map(j=>L.polyline(j[2],{color:j[0]?(col[j[3]||'']||'#2e9e44'):'#d92d20',weight:j[0]?1.8:3,dashArray:j[0]?null:'4 4',pen:j[3]||''}).bindPopup(`<b>JTR gardu ${j[1]}</b> · penyulang ${j[3]||'-'}<br>${j[0]?'<span class=ok>tersambung ke trafo</span>':'<span class=ng>tidak tersambung ke trafo</span>'}`)));
   G.tr=L.layerGroup(D.trafo.map(t=>{const m=L.circleMarker([t[0],t[1]],{radius:6,color:col[t[3]]||'#fff',weight:3,fillColor:warnaTr(t[7]),fillOpacity:1,pen:t[3]});
@@ -127,6 +127,11 @@ function popTr(t){const k=cur+'|'+t[2],c=CEK[k]||{};
   <hr style="margin:6px 0">Hasil cek: <select onchange="setCek('${k}','hasil',this.value)"><option></option>${['sesuai','tidak sesuai','perlu ukur ulang'].map(o=>`<option ${c.hasil==o?'selected':''}>${o}</option>`).join('')}</select>
   <br>kVA lapangan: <input size=5 value="${c.kva||''}" onchange="setCek('${k}','kva',this.value)"> penyulang lapangan: <input size=6 value="${c.pen||''}" onchange="setCek('${k}','pen',this.value)">
   <br>catatan: <input size=26 value="${c.cat||''}" onchange="setCek('${k}','cat',this.value)">`}
+function popJtr(j){const k=cur+'|JTR:'+j[1],c=CEK[k]||{};const m=j[6]||[0,0],t=j[7];
+  return `<b>JTR jauh dari trafo</b><br>gardu ${j[1]} · ${j[3]||'-'}<br>jarak lewat jaringan ±${j[4]} m dari LV OUT trafo<br><span class=ng>${j[5]}</span>
+  <br><b>Di JTR ini:</b> ${gm(m[0],m[1])}${t?`<br><b>Di trafo ${/ada trafo (\S+)/.test(j[5])?j[5].match(/ada trafo (\S+)/)[1]:j[1]}:</b> ${gm(t[0],t[1])}`:''}
+  <hr style="margin:6px 0">Hasil cek: <select onchange="setCek('${k}','hasil',this.value)"><option></option>${['JTR milik trafo terdekat (sambung + ganti label)','JTR benar milik gardu ini','ada trafo sisipan belum digambar','JTR sebenarnya JTM','perlu cek lapangan'].map(o=>`<option ${c.hasil==o?'selected':''}>${o}</option>`).join('')}</select>
+  <br>catatan: <input size=26 value="${c.cat||''}" onchange="setCek('${k}','cat',this.value)">`}
 window.setCek=function(k,f,v){CEK[k]=CEK[k]||{};CEK[k][f]=v;CEK[k].waktu=new Date().toISOString();simpan();daftar()}
 function daftar(){const D=DATA[cur];if(!D)return;const f=document.getElementById('ftr').value,q=document.getElementById('cari').value.trim().toUpperCase();
   const L_=D.trafo.filter(t=>okP(t[3])&&(q?String(t[2]).toUpperCase().includes(q):t[7]&&(!f||t[7].includes(f.replace('&gt;','>'))))).sort((a,b)=>(b[5]||0)-(a[5]||0));
@@ -138,8 +143,8 @@ function daftar(){const D=DATA[cur];if(!D)return;const f=document.getElementById
   document.querySelectorAll('#ljtm div[data-j]').forEach(d=>d.onclick=()=>{const j=D.jtm[+d.dataset.j];map.fitBounds(L.polyline(j[2]).getBounds().pad(.2))});
   const gj={};D.jtr.forEach((j,i)=>{if(j[4]>1000&&j[5]&&j[5]!='jalur berputar'&&okP(j[3])&&(!q||String(j[1]).toUpperCase().includes(q))){const g=gj[j[1]]=gj[j[1]]||{g:j[1],p:j[3],m:0,ix:[],r:j[5]};g.m=Math.max(g.m,j[4]);g.ix.push(i)}});
   const gl=Object.values(gj).sort((a,b)=>b.m-a.m);document.getElementById('njtr').textContent='('+gl.length+')';
-  document.getElementById('ljtr').innerHTML=gl.map(g=>`<div data-g="${g.g}"><b>${g.g}</b> ${g.p||''} · ±${(g.m/1000).toFixed(1)} km<br><span class=tag>${g.r}</span></div>`).join('')||'<div class=tag>tidak ada</div>';
-  document.querySelectorAll('#ljtr div[data-g]').forEach(d=>d.onclick=()=>{const g=gj[d.dataset.g];map.fitBounds(L.featureGroup(g.ix.map(i=>L.polyline(D.jtr[i][2]))).getBounds().pad(.2))});
+  document.getElementById('ljtr').innerHTML=gl.map(g=>`<div data-g="${g.g}"><b>${g.g}</b> ${g.p||''} · ±${(g.m/1000).toFixed(1)} km${CEK[cur+'|JTR:'+g.g]&&CEK[cur+'|JTR:'+g.g].hasil?' · <span class=ok>'+CEK[cur+'|JTR:'+g.g].hasil+'</span>':''}<br><span class=tag>${g.r}</span></div>`).join('')||'<div class=tag>tidak ada</div>';
+  document.querySelectorAll('#ljtr div[data-g]').forEach(d=>d.onclick=()=>{const g=gj[d.dataset.g];map.fitBounds(L.featureGroup(g.ix.map(i=>L.polyline(D.jtr[i][2]))).getBounds().pad(.2));const j=D.jtr[g.ix[0]];if(j[6])L.popup().setLatLng(j[6]).setContent(popJtr(j)).openOn(map)});
 }
 document.getElementById('ftr').onchange=daftar;document.getElementById('cari').oninput=daftar;
 document.getElementById('csv').onclick=()=>{const rows=[['ulp','gardu','hasil','kva_lapangan','penyulang_lapangan','catatan','waktu']];

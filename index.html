@@ -17,6 +17,7 @@ select,button,input{font-size:13px;padding:5px;border:1px solid #b9c2cb;border-r
 .list div:hover{background:#eef6fb}.pen{display:inline-flex;align-items:center;margin:2px 6px 2px 0}.pen i{width:14px;height:4px;display:inline-block;margin-right:3px}
 .tag{font-size:11px;color:#5b6670}.ok{color:#1a7f37}.ng{color:#b42318}
 @media(max-width:800px){#wrap{flex-direction:column}#side{width:100%;height:45vh}#map{height:55vh}}
+
 /* ===== gaya liquid glass (CSS murni, tanpa WebGL) ===== */
 body{background:#0e2a3a}
 #wrap{display:block;position:relative;height:100vh}
@@ -46,7 +47,7 @@ button:hover{transform:translateY(-1px) scale(1.03)}button:active{transform:scal
 <body>
 <div id="kunci" style="position:fixed;inset:0;background:radial-gradient(circle at 30% 20%,#3fb6d6,#0b4f71 55%,#06243a);z-index:9999;display:flex;align-items:center;justify-content:center">
 <form id="fk" style="background:rgba(255,255,255,.35);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);box-shadow:0 10px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.8);outline:1px solid rgba(255,255,255,.5);padding:26px;border-radius:24px;width:320px;font-family:Arial">
-<h2 style="margin:0 0 6px;color:#0b4f71">Cek Jaringan UP3 Rantau Prapat</h2><div style="font-size:12px;color:#5b6670;margin-bottom:12px">Data internal PLN. Masukkan kata sandi.</div>
+<h2 style="margin:0 0 6px;color:#06324a">Cek Jaringan UP3 Rantau Prapat</h2><div style="font-size:12px;color:#173847;margin-bottom:12px">Data internal PLN. Masukkan kata sandi.</div>
 <input id="pw" type="password" placeholder="kata sandi" style="width:100%;padding:8px;font-size:14px"><button style="margin-top:10px;width:100%;padding:8px;background:rgba(11,79,113,.85);color:#fff;border:0;border-radius:999px">Masuk</button>
 <div id="pe" style="color:#b42318;font-size:12px;margin-top:8px"></div></form></div>
 <div id="wrap">
@@ -58,7 +59,7 @@ button:hover{transform:translateY(-1px) scale(1.03)}button:active{transform:scal
   <h2>Lapisan</h2>
   <div class="lg">
     <label class="row"><input type="checkbox" id="cJTM" checked> JTM per penyulang (<span style="background:#e11d48;border-radius:0;height:4px"></span>arsir merah = perlu dicek)</label>
-    <label class="row"><input type="checkbox" id="cJTR" checked> JTR (warna = penyulang trafonya; <span style="background:#d92d20;border-radius:0;height:3px"></span>putus-putus merah = tidak tersambung)</label>
+    <label class="row"><input type="checkbox" id="cJTR" checked> JTR (warna = penyulang trafonya; arsir kuning = &gt;1 km dari trafo; <span style="background:#d92d20;border-radius:0;height:3px"></span>putus-putus merah = tidak tersambung)</label>
     <label class="row"><input type="checkbox" id="cTR" checked> Trafo</label>
     <div style="margin-left:22px">isi = status, cincin = warna penyulang<br><span style="background:#2563eb"></span>baik <span style="background:#f59e0b"></span>kVA beda papan nama <span style="background:#ea580c"></span>beban lebih <span style="background:#b42318"></span>&gt;150% <span style="background:#9aa4ae"></span>tanpa pelanggan/LV putus</div>
     <label class="row"><input type="checkbox" id="cAPP"> APP belum tersambung (titik ungu)</label>
@@ -66,6 +67,7 @@ button:hover{transform:translateY(-1px) scale(1.03)}button:active{transform:scal
   </div>
   <h2>Penyulang <button id="pall" style="font-size:11px;padding:2px 6px">semua</button> <button id="pnone" style="font-size:11px;padding:2px 6px">kosongkan</button></h2><div id="pen"></div>
   <h2>JTM perlu dicek <span class="tag" id="njtm"></span></h2><div class="list" id="ljtm"></div>
+  <h2>JTR jauh dari trafo (&gt;1 km) <span class="tag" id="njtr"></span></h2><div class="list" id="ljtr"></div>
   <h2>Trafo perlu dicek <span class="tag" id="ntr"></span></h2>
   <div class="row"><select id="ftr"><option value="">semua catatan</option><option>&gt;150%</option><option>beban lebih</option><option>papan nama</option><option>tanpa pelanggan</option><option>LV OUT</option><option>kVA kosong</option><option>tidak menempel JTM</option><option>label penyulang</option></select><button id="csv">Unduh hasil cek</button></div>
   <div class="list" id="ltr"></div>
@@ -103,6 +105,7 @@ function gambar(u){
   cur=u;Object.values(G).forEach(l=>map.removeLayer(l));G={};const D=DATA[u],R=RINGKAS[u];
   const pens=[...new Set([...D.jtm.map(j=>j[0]),...D.trafo.map(t=>t[3]),...D.jtr.map(j=>j[3]||'')])].sort();const col={};pens.forEach((p,i)=>col[p]=PAL[i%PAL.length]);penOn={};pens.forEach(p=>penOn[p]=true);
   G.jtm=L.layerGroup(D.jtm.map(j=>L.polyline(j[2],{color:col[j[0]]||'#555',weight:3,opacity:.9,pen:j[0]}).bindPopup(`<b>JTM ${j[0]||'(tanpa label)'}</b><br>${j[1]}${j[3]?'<br><span class=ng>'+j[3]+'</span>':''}`)));
+  G.jtrx=L.layerGroup(D.jtr.filter(j=>j[4]>1000).map(j=>L.polyline(j[2],{color:'#facc15',weight:8,opacity:.55,pen:j[3]||''}).bindPopup(`<b>JTR jauh dari trafo</b><br>gardu ${j[1]} · ${j[3]||'-'}<br>jarak lewat jaringan ±${j[4]} m dari LV OUT trafo<br><span class=ng>cek: JTM belum digambar / trafo sisipan belum ada / garis ini sebenarnya JTM</span>`)));
   G.jtmx=L.layerGroup(D.jtm.filter(j=>j[3]).map(j=>L.polyline(j[2],{color:'#e11d48',weight:7,opacity:.35,dashArray:'6 6'}).bindPopup(`<b>JTM ${j[0]} perlu dicek</b><br>${j[1]}<br><span class=ng>${j[3]}</span>`)));
   G.jtr=L.layerGroup(D.jtr.map(j=>L.polyline(j[2],{color:j[0]?(col[j[3]||'']||'#2e9e44'):'#d92d20',weight:j[0]?1.8:3,dashArray:j[0]?null:'4 4',pen:j[3]||''}).bindPopup(`<b>JTR gardu ${j[1]}</b> · penyulang ${j[3]||'-'}<br>${j[0]?'<span class=ok>tersambung ke trafo</span>':'<span class=ng>tidak tersambung ke trafo</span>'}`)));
   G.tr=L.layerGroup(D.trafo.map(t=>{const m=L.circleMarker([t[0],t[1]],{radius:6,color:col[t[3]]||'#fff',weight:3,fillColor:warnaTr(t[7]),fillOpacity:1,pen:t[3]});
@@ -111,6 +114,7 @@ function gambar(u){
   G.sw=L.layerGroup(D.sw.map(s=>L.circleMarker([s[0],s[1]],{radius:4,color:'#111',weight:1,fillColor:'#fde047',fillOpacity:1}).bindPopup(s[2])));
   G.gi=L.layerGroup(D.gi.map(g=>L.marker([g[0],g[1]]).bindPopup('<b>'+g[2]+'</b>')));
   if(document.getElementById('cJTM').checked)G.jtmx.addTo(map);
+  if(document.getElementById('cJTR').checked)G.jtrx.addTo(map);
   ['jtm','jtr','tr','gi'].forEach(k=>{if(k=='gi'||document.getElementById({jtm:'cJTM',jtr:'cJTR',tr:'cTR'}[k]).checked)G[k].addTo(map)});
   if(document.getElementById('cAPP').checked)G.app.addTo(map);if(document.getElementById('cSW').checked)G.sw.addTo(map);
   const b=L.latLngBounds(D.trafo.map(t=>[t[0],t[1]]));map.fitBounds(b.pad(.05));
@@ -120,10 +124,14 @@ function gambar(u){
   document.querySelectorAll('#pen input').forEach(c=>c.onchange=()=>{penOn[c.dataset.p]=c.checked;saringPen()});
   const jx=D.jtm.map((j,i)=>[j,i]).filter(x=>x[0][3]);document.getElementById('njtm').textContent='('+jx.length+')';
   document.getElementById('ljtm').innerHTML=jx.map(([j,i])=>`<div data-j="${i}"><b>${j[0]||'(tanpa label)'}</b> ${j[1]}<br><span class=tag>${j[3]}</span></div>`).join('')||'<span class=tag>tidak ada</span>';
+  const gj={};D.jtr.forEach((j,i)=>{if(j[4]>1000){const g=gj[j[1]]=gj[j[1]]||{g:j[1],p:j[3],m:0,ix:[]};g.m=Math.max(g.m,j[4]);g.ix.push(i)}});
+  const gl=Object.values(gj).sort((a,b)=>b.m-a.m);document.getElementById('njtr').textContent='('+gl.length+' gardu)';
+  document.getElementById('ljtr').innerHTML=gl.map(g=>`<div data-g="${g.g}"><b>${g.g}</b> ${g.p||''} · sampai ±${(g.m/1000).toFixed(1)} km dari trafo</div>`).join('')||'<span class=tag>tidak ada</span>';
+  document.querySelectorAll('#ljtr div').forEach(d=>d.onclick=()=>{const g=gj[d.dataset.g];map.fitBounds(L.featureGroup(g.ix.map(i=>L.polyline(D.jtr[i][2]))).getBounds().pad(.2))});
   document.querySelectorAll('#ljtm div').forEach(d=>d.onclick=()=>{const j=D.jtm[+d.dataset.j];map.fitBounds(L.polyline(j[2]).getBounds().pad(.2))});
   daftar();
 }
-function saringPen(){['jtm','jtr','tr'].forEach(k=>{if(!G[k])return;G[k].eachLayer(l=>{const on=penOn[l.options.pen]!==false;
+function saringPen(){['jtm','jtr','jtrx','tr'].forEach(k=>{if(!G[k])return;G[k].eachLayer(l=>{const on=penOn[l.options.pen]!==false;
   if(l.setStyle)l.setStyle(k=='tr'?{opacity:on?1:0,fillOpacity:on?1:0}:{opacity:on?(k=='jtm'?.9:1):0});if(l.options)l.options.interactive=on;})})}
 function popTr(t){const k=cur+'|'+t[2],c=CEK[k]||{};
   return `<b>Trafo ${t[2]}</b> · ${t[3]||'-'}<br>kVA MAS8: ${t[4]??'-'} · beban ukur: ${t[5]==null?'-':t[5]+'%'} · APP: ${t[6]}<br><span class=${t[7]?'ng':'ok'}>${t[7]||'tidak ada catatan'}</span><br>${gm(t[0],t[1])}
@@ -140,7 +148,7 @@ function daftar(){const D=DATA[cur];const f=document.getElementById('ftr').value
 document.getElementById('ftr').onchange=daftar;
 document.getElementById('pall').onclick=()=>{document.querySelectorAll('#pen input').forEach(c=>{c.checked=true;penOn[c.dataset.p]=true});saringPen()};
 document.getElementById('pnone').onclick=()=>{document.querySelectorAll('#pen input').forEach(c=>{c.checked=false;penOn[c.dataset.p]=false});saringPen()};
-[['cJTM','jtm'],['cJTR','jtr'],['cTR','tr'],['cAPP','app'],['cSW','sw']].forEach(([id,k])=>document.getElementById(id).onchange=e=>{if(!G[k])return;const ls=k=='jtm'?[G.jtm,G.jtmx]:[G[k]];ls.forEach(l=>e.target.checked?l.addTo(map):map.removeLayer(l))});
+[['cJTM','jtm'],['cJTR','jtr'],['cTR','tr'],['cAPP','app'],['cSW','sw']].forEach(([id,k])=>document.getElementById(id).onchange=e=>{if(!G[k])return;const ls=k=='jtm'?[G.jtm,G.jtmx]:(k=='jtr'?[G.jtr,G.jtrx]:[G[k]]);ls.forEach(l=>e.target.checked?l.addTo(map):map.removeLayer(l))});
 document.getElementById('csv').onclick=()=>{const rows=[['ulp','gardu','hasil','kva_lapangan','penyulang_lapangan','catatan','waktu']];
   Object.entries(CEK).forEach(([k,c])=>{const [u,g]=k.split('|');rows.push([u,g,c.hasil||'',c.kva||'',c.pen||'',(c.cat||'').replace(/,/g,' '),c.waktu||''])});
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download='hasil_cek_jaringan_up3rp.csv';a.click()};

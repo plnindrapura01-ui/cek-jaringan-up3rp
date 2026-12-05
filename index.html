@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cek Penyulang & Jaringan UP3 Rantau Prapat</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#1f2933}
+#wrap{display:flex;height:100vh}#side{width:340px;overflow:auto;border-right:1px solid #d9dee3;background:#fbfcfd;padding:10px}
+#map{flex:1}h1{font-size:16px;margin:0 0 6px}h2{font-size:13px;margin:12px 0 4px;color:#0b4f71}
+select,button,input{font-size:13px;padding:5px;border:1px solid #b9c2cb;border-radius:4px;background:#fff}
+.kpi{display:grid;grid-template-columns:1fr 1fr;gap:6px}.kpi div{background:#fff;border:1px solid #e1e6ea;border-radius:6px;padding:6px}
+.kpi b{display:block;font-size:17px}.lg span{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px;vertical-align:middle}
+.row{display:flex;gap:6px;align-items:center;margin:3px 0}.list div{padding:4px 2px;border-bottom:1px solid #eef1f3;cursor:pointer}
+.list div:hover{background:#eef6fb}.pen{display:inline-flex;align-items:center;margin:2px 6px 2px 0}.pen i{width:14px;height:4px;display:inline-block;margin-right:3px}
+.tag{font-size:11px;color:#5b6670}.ok{color:#1a7f37}.ng{color:#b42318}
+@media(max-width:800px){#wrap{flex-direction:column}#side{width:100%;height:45vh}#map{height:55vh}}
+</style>
+</head>
+<body>
+<div id="kunci" style="position:fixed;inset:0;background:#0b4f71;z-index:9999;display:flex;align-items:center;justify-content:center">
+<form id="fk" style="background:#fff;padding:24px;border-radius:10px;width:320px;font-family:Arial">
+<h2 style="margin:0 0 6px;color:#0b4f71">Cek Jaringan UP3 Rantau Prapat</h2><div style="font-size:12px;color:#5b6670;margin-bottom:12px">Data internal PLN. Masukkan kata sandi.</div>
+<input id="pw" type="password" placeholder="kata sandi" style="width:100%;padding:8px;font-size:14px"><button style="margin-top:10px;width:100%;padding:8px;background:#0b4f71;color:#fff;border:0;border-radius:5px">Masuk</button>
+<div id="pe" style="color:#b42318;font-size:12px;margin-top:8px"></div></form></div>
+<div id="wrap">
+<div id="side">
+  <h1>Cek Penyulang &amp; Jaringan</h1>
+  <div class="tag">UP3 Rantau Prapat · data MAS8 05 Des 2026 15.30 · JTM 30 Nov 2026 · tanpa data pelanggan</div>
+  <div class="row" style="margin-top:8px"><select id="ulp"></select><button id="peta">Satelit</button></div>
+  <div class="kpi" id="kpi"></div>
+  <h2>Lapisan</h2>
+  <div class="lg">
+    <label class="row"><input type="checkbox" id="cJTM" checked> JTM per penyulang</label>
+    <label class="row"><input type="checkbox" id="cJTR" checked> JTR (<span style="background:#2e9e44;border-radius:0;height:3px"></span>tersambung trafo <span style="background:#d92d20;border-radius:0;height:3px"></span>putus)</label>
+    <label class="row"><input type="checkbox" id="cTR" checked> Trafo</label>
+    <div style="margin-left:22px"><span style="background:#2563eb"></span>baik <span style="background:#f59e0b"></span>kVA beda papan nama <span style="background:#ea580c"></span>beban lebih <span style="background:#b42318"></span>&gt;150% <span style="background:#9aa4ae"></span>tanpa pelanggan/LV putus</div>
+    <label class="row"><input type="checkbox" id="cAPP"> APP belum tersambung (titik ungu)</label>
+    <label class="row"><input type="checkbox" id="cSW"> Switch / recloser</label>
+  </div>
+  <h2>Penyulang</h2><div id="pen"></div>
+  <h2>Trafo perlu dicek <span class="tag" id="ntr"></span></h2>
+  <div class="row"><select id="ftr"><option value="">semua catatan</option><option>&gt;150%</option><option>beban lebih</option><option>papan nama</option><option>tanpa pelanggan</option><option>LV OUT</option><option>kVA kosong</option></select><button id="csv">Unduh hasil cek</button></div>
+  <div class="list" id="ltr"></div>
+</div>
+<div id="map"></div>
+</div>
+<script>
+let KK=null;
+const b64=s=>Uint8Array.from(atob(s.trim()),c=>c.charCodeAt(0));
+async function kunci(pw){const k=await (await fetch('kunci.json')).json();const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(k.salt),iterations:k.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt'])}
+async function buka(f){const b=b64(await (await fetch(f+'.enc')).text());const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},KK,b.slice(12));(new Function(new TextDecoder().decode(pt)))()}
+document.getElementById('fk').onsubmit=async e=>{e.preventDefault();document.getElementById('pe').textContent='membuka...';
+ try{KK=await kunci(document.getElementById('pw').value);await buka('ringkas');try{sessionStorage.setItem('cjpw',document.getElementById('pw').value)}catch(_){};document.getElementById('kunci').remove();mulai()}catch(err){document.getElementById('pe').textContent='Kata sandi salah'}};
+(async()=>{let p=null;try{p=sessionStorage.getItem('cjpw')}catch(_){};if(p){document.getElementById('pw').value=p;document.getElementById('fk').requestSubmit()}})();
+function mulai(){
+const KEY='cekjar_up3rp_v1';let CEK={};try{CEK=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+function simpan(){try{localStorage.setItem(KEY,JSON.stringify(CEK))}catch(e){}}
+const map=L.map('map',{preferCanvas:true}).setView([2.3,99.9],9);
+const osm=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:18,attribution:'Esri'});
+let satOn=false;document.getElementById('peta').onclick=()=>{satOn=!satOn;if(satOn){map.removeLayer(osm);sat.addTo(map)}else{map.removeLayer(sat);osm.addTo(map)}};
+const PAL=['#1d4ed8','#c026d3','#0891b2','#ca8a04','#7c3aed','#db2777','#0d9488','#9333ea','#4d7c0f','#be123c','#0369a1','#a16207','#6d28d9','#15803d','#b45309'];
+let G={},cur=null,penOn={};
+const sel=document.getElementById('ulp');
+Object.keys(RINGKAS).sort().forEach(u=>{const o=document.createElement('option');o.value=u;o.textContent='ULP '+u;sel.appendChild(o)});
+sel.onchange=()=>muat(sel.value);
+function warnaTr(c){if(/>150/.test(c))return'#b42318';if(/beban lebih/.test(c))return'#ea580c';if(/papan nama|kVA kosong/.test(c))return'#f59e0b';if(/tanpa pelanggan|LV OUT/.test(c))return'#9aa4ae';return'#2563eb'}
+function gm(a,b){return `<a target=_blank href="https://www.google.com/maps/search/?api=1&query=${a},${b}">Maps</a> · <a target=_blank href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${a},${b}">Street View</a>`}
+function muat(u){
+  if(window.DATA&&DATA[u])return gambar(u);
+  buka(RINGKAS[u].file).then(()=>gambar(u));
+}
+function gambar(u){
+  cur=u;Object.values(G).forEach(l=>map.removeLayer(l));G={};const D=DATA[u],R=RINGKAS[u];
+  const pens=[...new Set(D.jtm.map(j=>j[0]))].sort();const col={};pens.forEach((p,i)=>col[p]=PAL[i%PAL.length]);penOn={};pens.forEach(p=>penOn[p]=true);
+  G.jtm=L.layerGroup(D.jtm.map(j=>L.polyline(j[2],{color:col[j[0]]||'#555',weight:3,opacity:.9,pen:j[0]}).bindPopup(`<b>JTM ${j[0]||'(tanpa label)'}</b><br>${j[1]}`)));
+  G.jtr=L.layerGroup(D.jtr.map(j=>L.polyline(j[2],{color:j[0]?'#2e9e44':'#d92d20',weight:j[0]?1.6:3}).bindPopup(`<b>JTR gardu ${j[1]}</b><br>${j[0]?'<span class=ok>tersambung ke trafo</span>':'<span class=ng>tidak tersambung ke trafo</span>'}`)));
+  G.tr=L.layerGroup(D.trafo.map(t=>{const m=L.circleMarker([t[0],t[1]],{radius:5,color:'#fff',weight:1,fillColor:warnaTr(t[7]),fillOpacity:1});
+    m.bindPopup(()=>popTr(t));return m}));
+  G.app=L.layerGroup(D.app.map(a=>L.circleMarker([a[0],a[1]],{radius:3,color:'#7e22ce',weight:0,fillOpacity:.8}).bindPopup(`<b>APP belum tersambung</b><br>${a[2]}<br>${gm(a[0],a[1])}`)));
+  G.sw=L.layerGroup(D.sw.map(s=>L.circleMarker([s[0],s[1]],{radius:4,color:'#111',weight:1,fillColor:'#fde047',fillOpacity:1}).bindPopup(s[2])));
+  G.gi=L.layerGroup(D.gi.map(g=>L.marker([g[0],g[1]]).bindPopup('<b>'+g[2]+'</b>')));
+  ['jtm','jtr','tr','gi'].forEach(k=>{if(k=='gi'||document.getElementById({jtm:'cJTM',jtr:'cJTR',tr:'cTR'}[k]).checked)G[k].addTo(map)});
+  if(document.getElementById('cAPP').checked)G.app.addTo(map);if(document.getElementById('cSW').checked)G.sw.addTo(map);
+  const b=L.latLngBounds(D.trafo.map(t=>[t[0],t[1]]));map.fitBounds(b.pad(.05));
+  const pj=D.jtr.length,pp=D.jtr.filter(j=>!j[0]).length;
+  document.getElementById('kpi').innerHTML=`<div>Trafo<b>${R.trafo}</b><span class=tag>${R.trafo_catatan} perlu cek</span></div><div>JTR ruas<b>${pj}</b><span class=tag>${pp} putus</span></div><div>APP belum tersambung<b>${R.app_belum}</b></div><div>Penyulang<b>${pens.filter(Boolean).length}</b></div>`;
+  document.getElementById('pen').innerHTML=pens.map(p=>`<label class=pen><input type=checkbox checked data-p="${p}"><i style="background:${col[p]}"></i>${p||'(tanpa label)'}</label>`).join('');
+  document.querySelectorAll('#pen input').forEach(c=>c.onchange=()=>{penOn[c.dataset.p]=c.checked;G.jtm.eachLayer(l=>{l.setStyle({opacity:penOn[l.options.pen]?.9:0})})});
+  daftar();
+}
+function popTr(t){const k=cur+'|'+t[2],c=CEK[k]||{};
+  return `<b>Trafo ${t[2]}</b> · ${t[3]||'-'}<br>kVA MAS8: ${t[4]??'-'} · beban ukur: ${t[5]==null?'-':t[5]+'%'} · APP: ${t[6]}<br><span class=${t[7]?'ng':'ok'}>${t[7]||'tidak ada catatan'}</span><br>${gm(t[0],t[1])}
+  <hr style="margin:6px 0">Hasil cek: <select onchange="setCek('${k}','hasil',this.value)"><option></option>${['sesuai','tidak sesuai','perlu ukur ulang'].map(o=>`<option ${c.hasil==o?'selected':''}>${o}</option>`).join('')}</select>
+  <br>kVA lapangan: <input size=5 value="${c.kva||''}" onchange="setCek('${k}','kva',this.value)"> penyulang lapangan: <input size=6 value="${c.pen||''}" onchange="setCek('${k}','pen',this.value)">
+  <br>catatan: <input size=26 value="${c.cat||''}" onchange="setCek('${k}','cat',this.value)">`}
+window.setCek=function(k,f,v){CEK[k]=CEK[k]||{};CEK[k][f]=v;CEK[k].waktu=new Date().toISOString();simpan();daftar()}
+function daftar(){const D=DATA[cur];const f=document.getElementById('ftr').value;
+  const L_=D.trafo.filter(t=>t[7]&&(!f||t[7].includes(f.replace('&gt;','>')))).sort((a,b)=>(b[5]||0)-(a[5]||0));
+  document.getElementById('ntr').textContent='('+L_.length+')';
+  document.getElementById('ltr').innerHTML=L_.slice(0,400).map((t,i)=>{const c=CEK[cur+'|'+t[2]];return `<div data-i="${D.trafo.indexOf(t)}"><b>${t[2]}</b> ${t[3]||''} · ${t[4]??'-'} kVA ${t[5]==null?'':'· '+t[5]+'%'}${c&&c.hasil?' · <span class=ok>'+c.hasil+'</span>':''}<br><span class=tag>${t[7]}</span></div>`}).join('');
+  document.querySelectorAll('#ltr div').forEach(d=>d.onclick=()=>{const t=D.trafo[+d.dataset.i];map.setView([t[0],t[1]],18);L.popup().setLatLng([t[0],t[1]]).setContent(popTr(t)).openOn(map)});
+}
+document.getElementById('ftr').onchange=daftar;
+[['cJTM','jtm'],['cJTR','jtr'],['cTR','tr'],['cAPP','app'],['cSW','sw']].forEach(([id,k])=>document.getElementById(id).onchange=e=>{if(!G[k])return;e.target.checked?G[k].addTo(map):map.removeLayer(G[k])});
+document.getElementById('csv').onclick=()=>{const rows=[['ulp','gardu','hasil','kva_lapangan','penyulang_lapangan','catatan','waktu']];
+  Object.entries(CEK).forEach(([k,c])=>{const [u,g]=k.split('|');rows.push([u,g,c.hasil||'',c.kva||'',c.pen||'',(c.cat||'').replace(/,/g,' '),c.waktu||''])});
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download='hasil_cek_jaringan_up3rp.csv';a.click()};
+sel.value=Object.keys(RINGKAS).sort()[0];muat(sel.value);
+}
+</script>
+</body>
+</html>
